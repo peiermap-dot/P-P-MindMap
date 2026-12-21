@@ -404,17 +404,14 @@ function deleteMulti(){
  multi.clear();selected='root';draw();save();status('Markierte Elemente gelöscht.')
 }
 function deleteMultiText(){
- const txts=[...multi].filter(k=>k[0]==='t');const n0=txts.length;if(!n0)return;
- if(!confirm(n0+' markierte Freitexte löschen? (Rückgängig: Cmd+Z)'))return;
- txts.forEach(k=>{const id=k.slice(2);data.freeTexts=(data.freeTexts||[]).filter(x=>x.id!==id)});
- multi.clear();selectedFreeText=null;draw();save();status('Markierte Freitexte gelöscht.')}
-function applyBand(keys){
- multi.clear();
- if(keys.size===0){selected=null;selectedSticky=null;selectedFreeText=null;draw();updatePanelEmpty();return}
- if(keys.size===1){const k=[...keys][0],id=k.slice(2);if(k[0]==='s')selectSticky(id);else if(k[0]==='t')selectFreeText(id);else select(id);return}
- keys.forEach(k=>multi.add(k));selected=null;selectedSticky=null;selectedFreeText=null;draw();
- status(keys.size+' Elemente markiert · ziehen zum Verschieben · Farbe rechts wählen · Esc zum Aufheben.')
-}
+  // Text-Inhalt von markierten Ästen löschen
+  const nodeKeys=[...multi].filter(k=>k[0]==='n');
+  if(!nodeKeys.length){status('Kein Ast markiert – Text kann nicht gelöscht werden.');return;}
+  nodeKeys.forEach(k=>{
+    const id=k.slice(2);
+    const n=data.nodes.find(x=>x.id===id);
+    if(n){n.title='';}})
+  draw();save();status('Text der markierten Äste gelöscht.')}
 svg.addEventListener('click',e=>{if(Date.now()<suppressUntil){e.stopImmediatePropagation();e.stopPropagation()}},true);
 svg.addEventListener('pointerdown',e=>{
  if(e.target!==svg||e.button!==0||connectMode||touchFingers>1||e.pointerType==='touch')return;

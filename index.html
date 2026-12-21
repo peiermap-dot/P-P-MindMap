@@ -83,7 +83,7 @@ textarea{min-height:105px;resize:vertical}input:focus,textarea:focus,select:focu
 </header>
 <main>
   <section class="workspace" id="workspace">
-    <div class="hint">Leere Fläche ziehen: Bereich markieren · Knoten ziehen (mit Hilfslinien) · Doppelklick zum Bearbeiten · Tab: Unterast · Enter: gleichrangiger Ast · Entf: löschen · Zwei Finger: Ansicht verschieben · Finger auseinander/zusammen: Zoomen</div>
+    <div class="hint">Ein Finger auf leerer Fläche schiebt die ganze MindMap · Knoten ziehen (mit Hilfslinien) · Doppelklick zum Bearbeiten · Tab: Unterast · Enter: gleichrangiger Ast · Entf: löschen · Zwei Finger: Ansicht verschieben · Finger auseinander/zusammen: Zoomen</div>
     <svg id="map" viewBox="0 0 1200 800" aria-label="Mind-Map-Arbeitsfläche">
       <g id="edges"></g><g id="nodes"></g><g id="stickies"></g><g id="freeTexts"></g><g id="guides" style="pointer-events:none"></g>
     </svg>
@@ -407,7 +407,7 @@ function applyBand(keys){
 }
 svg.addEventListener('click',e=>{if(Date.now()<suppressUntil){e.stopImmediatePropagation();e.stopPropagation()}},true);
 svg.addEventListener('pointerdown',e=>{
- if(e.target!==svg||e.button!==0||connectMode||touchFingers>1)return;
+ if(e.target!==svg||e.button!==0||connectMode||touchFingers>1||e.pointerType==='touch')return;
  const pt=point(e),r=el('rect',{x:pt.x,y:pt.y,width:0,height:0,fill:'#2857d91f',stroke:'#2857d9','stroke-width':1.5,'stroke-dasharray':'6 4','pointer-events':'none'});
  svg.append(r);band={r,x0:pt.x,y0:pt.y,cx:e.clientX,cy:e.clientY,add:e.shiftKey};svg.setPointerCapture?.(e.pointerId);e.preventDefault()
 });
@@ -600,11 +600,20 @@ workspace.addEventListener('wheel',e=>{
  if(e.shiftKey&&!dx){dx=dy;dy=0}
  svg.setAttribute('viewBox',`${v.x+dx*perPx*SCROLL_SPEED} ${v.y+dy*perPx*SCROLL_SPEED} ${v.width} ${v.height}`);
 },{passive:false});
-// Touch-Gesten (iPad & Co): Mit zwei Fingern die Ansicht verschieben, mit Pinch (zwei Finger auseinander/zusammen) zoomen.
-// Ein einzelner Finger bleibt für das Ziehen von Knoten reserviert.
+// Touch-Gesten (iPad & Co): Ein einzelner Finger auf einer leeren Fläche verschiebt die ganze Ansicht.
+// Mit zwei Fingern die Ansicht verschieben, mit Pinch (zwei Finger auseinander/zusammen) zoomen.
 let touchPan=null;
 svg.addEventListener('touchstart',e=>{
- if(e.touches.length<2)return;
+ if(e.touches.length<1)return;
+ if(e.touches.length===1){
+   // Ein Finger auf einer leeren Fläche verschiebt die Ansicht.
+   // Beginnt der Finger auf einem Knoten, einer Notiz oder einem Text, wird stattdessen dieser Gegenstand gezogen.
+   const t=e.target;
+   if(t && t.closest && t.closest('.node,.sticky,.free-text,.edge-hit'))return;
+   const v=svg.viewBox.baseVal;
+   touchPan={x:e.touches[0].clientX,y:e.touches[0].clientY,d0:1,ox:v.x,oy:v.y,ow:v.width,oh:v.height};
+   return;
+ }
  e.preventDefault();
  drag=null;
  if(band){band.r.remove();band=null}
@@ -613,11 +622,18 @@ svg.addEventListener('touchstart',e=>{
  touchPan={x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d0:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,ox:v.x,oy:v.y,ow:v.width,oh:v.height};
 },{passive:false});
 svg.addEventListener('touchmove',e=>{
- if(!touchPan||e.touches.length<2)return;
+ if(!touchPan)return;
  e.preventDefault();
+ if(e.touches.length<2){
+   // Ein einzelner Finger: nur die Ansicht verschieben, ohne zu zoomen
+   const t=e.touches[0],cx=t.clientX,cy=t.clientY;
+   const sw=svg.clientWidth||1,sh=svg.clientHeight||1;
+   svg.setAttribute('viewBox',`${touchPan.ox+(touchPan.x*touchPan.ow-cx*touchPan.ow)/sw} ${touchPan.oy+(touchPan.y*touchPan.oh-cy*touchPan.oh)/sh} ${touchPan.ow} ${touchPan.oh}`);
+   return;
+ }
  const a=e.touches[0],b=e.touches[1],cx=(a.clientX+b.clientX)/2,cy=(a.clientY+b.clientY)/2;
  const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1;
- const s=Math.max(0.25,Math.min(4,d/touchPan.d0));
+ const s=Math.max(0.25,Math.min(4,touchPan.d0/d));
  const w=Math.max(120,Math.min(8000,touchPan.ow*s)),h=Math.max(100,Math.min(8000,touchPan.oh*s));
  const sw=svg.clientWidth||1,sh=svg.clientHeight||1;
  svg.setAttribute('viewBox',`${touchPan.ox+(touchPan.x*touchPan.ow-cx*w)/sw} ${touchPan.oy+(touchPan.y*touchPan.oh-cy*h)/sh} ${w} ${h}`);
@@ -759,7 +775,7 @@ function setPrintSelect(on){
  status(on?'Druckbereich: Ziehe mit gedrückter Maustaste einen Rahmen um den Bereich, der gedruckt werden soll · Esc = abbrechen.':'Druckbereich-Auswahl beendet.')
 }
 svg.addEventListener('pointerdown',e=>{
- if(!printSelect||e.button!==0||touchFingers>1)return;
+ if(!printSelect||e.button!==0||touchFingers>1||e.pointerType==='touch')return;
  e.stopImmediatePropagation();e.preventDefault();
  const pt=point(e),r=el('rect',{x:pt.x,y:pt.y,width:0,height:0,fill:'#2857d91f',stroke:'#2857d9','stroke-width':2,'stroke-dasharray':'8 5','pointer-events':'none'});
  svg.append(r);pband={r,x0:pt.x,y0:pt.y};svg.setPointerCapture?.(e.pointerId)

@@ -139,6 +139,8 @@ const $=id=>document.getElementById(id), svg=$('map'), edgeLayer=$('edges'), nod
 // Wie viele Finger liegen gerade auf dem Bildschirm (Touch). Damit zwei-Finger-Gesten
 // nicht mit dem Knoten-Ziehen oder Bandauswahl kollidieren.
 let touchFingers=0;
+// Welchen Knoten wir per Touch gerade ziehen (für iPad Drag&Drop)
+let nodeDragId=null,nodeDragStartX=0,nodeDragStartY=0;
 ['pointerdown','pointerup','pointercancel'].forEach(function(ev){window.addEventListener(ev,function(e){if(e.pointerType!=='touch')return;touchFingers=ev==='pointerdown'?touchFingers+1:Math.max(0,touchFingers-1)},true)});
 function fresh(){return {version:1,title:'Meine erste Mind-Map',nodes:[
 {id:'root',parent:null,title:'Meine Ideen',x:600,y:390,color:0,notes:'Hier beginnt Deine Mind-Map.',link:''},
@@ -609,10 +611,19 @@ let touchPan=null;
 svg.addEventListener('touchstart',e=>{
  if(e.touches.length<1)return;
  if(e.touches.length===1){
-   // Ein Finger auf einer leeren Fläche verschiebt die Ansicht.
-   // Beginnt der Finger auf einem Knoten, einer Notiz oder einem Text, wird stattdessen dieser Gegenstand gezogen.
    const t=e.target;
-   if(t && t.closest && t.closest('.node,.sticky,.free-text,.edge-hit'))return;
+   const hit=t && t.closest ? t.closest('.node,.sticky,.free-text') : null;
+   if(hit){
+     // Finger auf einem Ast/Notiz/Freitext: dieses Element zum Ziehen vormerken.
+     const id=hit.getAttribute('data-id');
+     if(id){
+       nodeDragId=id;
+       nodeDragStartX=e.touches[0].clientX;
+       nodeDragStartY=e.touches[0].clientY;
+       touchPan=null; // keine Ansicht-Verschiebung, während wir den Ast ziehen
+     }
+     return;
+   }
    const v=svg.viewBox.baseVal;
    touchPan={x:e.touches[0].clientX,y:e.touches[0].clientY,d0:1,ox:v.x,oy:v.y,ow:v.width,oh:v.height};
    return;
@@ -625,6 +636,22 @@ svg.addEventListener('touchstart',e=>{
  touchPan={x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d0:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,ox:v.x,oy:v.y,ow:v.width,oh:v.height};
 },{passive:false});
 svg.addEventListener('touchmove',e=>{
+ if(nodeDragId&&e.touches.length===1){
+   // Ast mit einem Finger ziehen: Position an Fingerbewegung anpassen
+   e.preventDefault();
+   const t=e.touches[0];
+   const dxPx=t.clientX-nodeDragStartX, dyPx=t.clientY-nodeDragStartY;
+   const v=svg.viewBox.baseVal;
+   const sw=svg.clientWidth||1, sh=svg.clientHeight||1;
+   const dx=dxPx*v.width/sw, dy=dyPx*v.height/sh;
+   const target=node(nodeDragId)||((data.stickies||[]).find(s=>s.id===nodeDragId))||((data.freeTexts||[]).find(s=>s.id===nodeDragId));
+   if(target){
+     if(drag&&drag.origX!==undefined){target.x=drag.origX+dx;target.y=drag.origY+dy}
+     else{target.x+=dx;target.y+=dy;nodeDragStartX=t.clientX;nodeDragStartY=t.clientY}
+     draw();
+   }
+   return;
+ }
  if(!touchPan)return;
  e.preventDefault();
  if(e.touches.length<2){
@@ -641,8 +668,8 @@ svg.addEventListener('touchmove',e=>{
  const sw=svg.clientWidth||1,sh=svg.clientHeight||1;
  svg.setAttribute('viewBox',`${touchPan.ox+(touchPan.x*touchPan.ow-cx*w)/sw} ${touchPan.oy+(touchPan.y*touchPan.oh-cy*h)/sh} ${w} ${h}`);
 },{passive:false});
-svg.addEventListener('touchend',e=>{if(e.touches.length<2)touchPan=null});
-svg.addEventListener('touchcancel',()=>{touchPan=null});
+svg.addEventListener('touchend',e=>{if(nodeDragId){nodeDragId=null;save(true);status('Ast verschoben.')}if(e.touches.length<2)touchPan=null});
+svg.addEventListener('touchcancel',()=>{nodeDragId=null;if(e&&e.touches&&e.touches.length<2)touchPan=null;touchPan=null});
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1200)}
 function safeFileName(name){return (name||'Meine MindMap').trim().replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').replace(/[. ]+$/,'')||'Meine MindMap'}
 async function saveAs(){

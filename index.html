@@ -94,7 +94,7 @@ textarea{min-height:105px;resize:vertical}input:focus,textarea:focus,select:focu
   </section>
   <aside class="side">
     <h2>Ast bearbeiten</h2>
-    <div class="field" id="multiBox" style="display:none;background:#eaf0ff;border:1px solid #b9c9f7;border-radius:10px;padding:10px"><b id="multiCount"></b><div class="help">Alle markierten Elemente kannst Du gemeinsam verschieben (einfach ziehen), einfärben (Farbe unten wählen), in der Schriftgrösse ändern oder fett/kursiv setzen (F / K oben).</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button id="multiClear" type="button">Auswahl aufheben</button><button id="multiDelete" type="button" class="danger">Auswahl löschen</button></div></div>
+    <div class="field" id="multiBox" style="display:none;background:#eaf0ff;border:1px solid #b9c9f7;border-radius:10px;padding:10px"><b id="multiCount"></b><div class="help">Alle markierten Elemente kannst Du gemeinsam verschieben (einfach ziehen), einfärben (Farbe unten wählen), in der Schriftgrösse ändern oder fett/kursiv setzen (F / K oben).</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button id="multiClear" type="button">Auswahl aufheben</button><button id="multiDelete" type="button" class="danger">Auswahl löschen</button><button id="multiDeleteText" type="button" class="danger">Text löschen</button></div></div>
     <div class="field"><label for="nodeTitle">Ast-Text (vollständig sichtbar)</label><textarea id="nodeTitle" rows="5" placeholder="Text des Astes – auch längere Texte werden angezeigt"></textarea>
       <div class="format-controls" style="display:flex;gap:8px;margin-top:8px">
         <button type="button" id="editorBold" title="Markierten Text fett formatieren"><strong>F</strong> Fett</button>
@@ -403,6 +403,11 @@ function deleteMulti(){
  data.stickies=(data.stickies||[]).filter(x=>!multi.has('s:'+x.id));data.freeTexts=(data.freeTexts||[]).filter(x=>!multi.has('t:'+x.id));
  multi.clear();selected='root';draw();save();status('Markierte Elemente gelöscht.')
 }
+function deleteMultiText(){
+ const txts=[...multi].filter(k=>k[0]==='t');const n0=txts.length;if(!n0)return;
+ if(!confirm(n0+' markierte Freitexte löschen? (Rückgängig: Cmd+Z)'))return;
+ txts.forEach(k=>{const id=k.slice(2);data.freeTexts=(data.freeTexts||[]).filter(x=>x.id!==id)});
+ multi.clear();selectedFreeText=null;draw();save();status('Markierte Freitexte gelöscht.')}
 function applyBand(keys){
  multi.clear();
  if(keys.size===0){selected=null;selectedSticky=null;selectedFreeText=null;draw();updatePanelEmpty();return}
@@ -429,7 +434,7 @@ svg.addEventListener('pointerup',e=>{
  applyBand(keys)
 });
 svg.addEventListener('pointercancel',()=>{if(band){band.r.remove();band=null}});
-$('multiClear').onclick=()=>{multi.clear();draw();status('Auswahl aufgehoben.')};$('multiDelete').onclick=deleteMulti;
+$('multiClear').onclick=()=>{multi.clear();draw();status('Auswahl aufgehoben.')};$('multiDelete').onclick=deleteMulti;$('multiDeleteText').onclick=deleteMultiText;
 function itemBounds(k,o){
  if(k==='s'){const fs=+o.fontSize||14,lines=wrapText(o.text,Math.max(12,Math.floor(206/(fs*.56))));return {l:o.x,r:o.x+230,t:o.y,b:o.y+Math.max(72,lines.length*fs*1.4+36)}}
  if(k==='t'){const fs=+o.fontSize||14,lines=wrapText(o.text,Math.max(10,Math.floor(360/(fs*.56))));const w=Math.max(50,...lines.map(x=>x.length*fs*.56));return {l:o.x,r:o.x+w,t:o.y-fs,b:o.y-fs+lines.length*fs*1.4}}

@@ -28,6 +28,8 @@ textarea{min-height:105px;resize:vertical}input:focus,textarea:focus,select:focu
 .colorrow{display:flex;flex-direction:column;gap:9px;padding:3px}.colorgroup{display:flex;gap:8px;flex-wrap:wrap}.swatch{width:30px;height:30px;flex:0 0 30px;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cbd3dc}.swatch:focus-visible{outline:2px solid #2857d9;outline-offset:3px}
 .format-controls button{padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:#f8fafc;color:var(--ink);cursor:pointer}.format-controls button:hover{background:#eef2ff;border-color:#a8b8f5}.help{font-size:12px;color:var(--muted);line-height:1.55}.status{position:absolute;bottom:12px;left:14px;background:#fffdf0eF;border:1px solid #e8e1bd;border-radius:8px;padding:7px 10px;color:#5e583e;font-size:12px}
 .hint{position:absolute;top:12px;left:14px;background:#ffffffdf;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--muted);font-size:12px;pointer-events:none}
+.hint-small{font-size:11px;color:var(--muted);margin-top:4px;margin-bottom:8px;max-width:300px;line-height:1.4}
+.hint-small{font-size:11px;color:var(--muted);margin-top:4px;margin-bottom:8px;max-width:300px;line-height:1.4}
 #fileImport,#mmImport{display:none}.divider{height:1px;background:var(--line);margin:18px 0}
 .modalback{position:fixed;inset:0;background:#0b152566;display:none;align-items:center;justify-content:center;padding:20px;z-index:5}.modal{width:min(680px,100%);background:#fff;border-radius:16px;padding:22px;box-shadow:var(--shadow)}.modal h2{margin:0 0 8px}.modal textarea{min-height:220px}.modalfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 @media(max-width:850px){main{grid-template-columns:minmax(0,1fr) 260px}.toolbar{gap:4px}.toolbar button{padding:7px 8px}.subtitle{display:none}}
@@ -77,6 +79,7 @@ textarea{min-height:105px;resize:vertical}input:focus,textarea:focus,select:focu
     <button id="save">Lokal speichern</button>
     <button id="saveFile" class="primary" title="Speichert in die bereits gespeicherte Datei (überschreibt sie) · Cmd+S">Speichern</button><button id="saveAs">Speichern unter …</button>
     <button id="exportJson">Daten exportieren</button>
+<p class="hint-small">💡 Tipp: Export speichert als .json. Auf dem iPad per „Öffnen in Dateien“ in iCloud ablegen. Später per „Öffnen / Importieren“ laden.</p>
     <label class="filelabel" for="fileImport">Öffnen / Importieren</label><input id="fileImport" type="file" accept=".json,.mm,.txt,application/json,text/plain">
     <label class="filelabel" for="mmImport" title="MindManager-Dateien (.mmap) umwandeln · mehrere Dateien auf einmal möglich">MindManager importieren</label><input id="mmImport" type="file" multiple accept=".mmap,.xmmap"><button id="exportPng">PNG</button><button id="print">Drucken / PDF</button><button id="printArea" title="Mit gedrückter Maus den Bereich wählen, der gedruckt werden soll">Druckbereich wählen</button>
   </div>

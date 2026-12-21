@@ -94,7 +94,7 @@ textarea{min-height:105px;resize:vertical}input:focus,textarea:focus,select:focu
   </section>
   <aside class="side">
     <h2>Ast bearbeiten</h2>
-    <div class="field" id="multiBox" style="display:none;background:#eaf0ff;border:1px solid #b9c9f7;border-radius:10px;padding:10px"><b id="multiCount"></b><div class="help">Alle markierten Elemente kannst Du gemeinsam verschieben (einfach ziehen), einfärben (Farbe unten wählen), in der Schriftgrösse ändern oder fett/kursiv setzen (F / K oben).</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button id="multiClear" type="button">Auswahl aufheben</button><button id="multiDelete" type="button" class="danger">Auswahl löschen</button></div></div>
+    <div class="field" id="multiBox" style="display:none;background:#eaf0ff;border:1px solid #b9c9f7;border-radius:10px;padding:10px"><b id="multiCount"></b><div class="help">Alle markierten Elemente kannst Du gemeinsam verschieben (einfach ziehen), einfärben (Farbe unten wählen), in der Schriftgrösse ändern oder fett/kursiv setzen (F / K oben).</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button id="multiClear" type="button">Auswahl aufheben</button><button id="multiDelete" type="button" class="danger">Auswahl löschen</button><button id="multiDeleteText" type="button" class="danger">Text löschen</button></div></div>
     <div class="field"><label for="nodeTitle">Ast-Text (vollständig sichtbar)</label><textarea id="nodeTitle" rows="5" placeholder="Text des Astes – auch längere Texte werden angezeigt"></textarea>
       <div class="format-controls" style="display:flex;gap:8px;margin-top:8px">
         <button type="button" id="editorBold" title="Markierten Text fett formatieren"><strong>F</strong> Fett</button>
@@ -139,6 +139,8 @@ const $=id=>document.getElementById(id), svg=$('map'), edgeLayer=$('edges'), nod
 // Wie viele Finger liegen gerade auf dem Bildschirm (Touch). Damit zwei-Finger-Gesten
 // nicht mit dem Knoten-Ziehen oder Bandauswahl kollidieren.
 let touchFingers=0;
+// Welchen Knoten wir per Touch gerade ziehen (für iPad Drag&Drop)
+let nodeDragId=null,nodeDragStartX=0,nodeDragStartY=0;
 ['pointerdown','pointerup','pointercancel'].forEach(function(ev){window.addEventListener(ev,function(e){if(e.pointerType!=='touch')return;touchFingers=ev==='pointerdown'?touchFingers+1:Math.max(0,touchFingers-1)},true)});
 function fresh(){return {version:1,title:'Meine erste Mind-Map',nodes:[
 {id:'root',parent:null,title:'Meine Ideen',x:600,y:390,color:0,notes:'Hier beginnt Deine Mind-Map.',link:''},
@@ -401,14 +403,22 @@ function deleteMulti(){
  data.stickies=(data.stickies||[]).filter(x=>!multi.has('s:'+x.id));data.freeTexts=(data.freeTexts||[]).filter(x=>!multi.has('t:'+x.id));
  multi.clear();selected='root';draw();save();status('Markierte Elemente gelöscht.')
 }
+function deleteMultiText(){
+  // Text-Inhalt von markierten Ästen löschen
+  const nodeKeys=[...multi].filter(k=>k[0]==='n');
+  if(!nodeKeys.length){status('Kein Ast markiert – Text kann nicht gelöscht werden.');return;}
+  nodeKeys.forEach(k=>{
+    const id=k.slice(2);
+    const n=data.nodes.find(x=>x.id===id);
+    if(n){n.title='';}})
+  draw();save();status('Text der markierten Äste gelöscht.')}
 function applyBand(keys){
  multi.clear();
  if(keys.size===0){selected=null;selectedSticky=null;selectedFreeText=null;draw();updatePanelEmpty();return}
  if(keys.size===1){const k=[...keys][0],id=k.slice(2);if(k[0]==='s')selectSticky(id);else if(k[0]==='t')selectFreeText(id);else select(id);return}
  keys.forEach(k=>multi.add(k));selected=null;selectedSticky=null;selectedFreeText=null;draw();
- status(keys.size+' Elemente markiert · ziehen zum Verschieben · Farbe rechts wählen · Esc zum Aufheben.')
-}
-svg.addEventListener('click',e=>{if(Date.now()<suppressUntil){e.stopImmediatePropagation();e.stopPropagation()}},true);
+ status(keys.size+' Elemente markiert · ziehen zum Verschieben · Farbe rechts wählen · Esc zum Aufheben.')}
+svg.addEventListener('click' ,e=>{if(Date.now()<suppressUntil){e.stopImmediatePropagation();e.stopPropagation()}},true);
 svg.addEventListener('pointerdown',e=>{
  if(e.target!==svg||e.button!==0||connectMode||touchFingers>1||e.pointerType==='touch')return;
  const pt=point(e),r=el('rect',{x:pt.x,y:pt.y,width:0,height:0,fill:'#2857d91f',stroke:'#2857d9','stroke-width':1.5,'stroke-dasharray':'6 4','pointer-events':'none'});
@@ -427,7 +437,7 @@ svg.addEventListener('pointerup',e=>{
  applyBand(keys)
 });
 svg.addEventListener('pointercancel',()=>{if(band){band.r.remove();band=null}});
-$('multiClear').onclick=()=>{multi.clear();draw();status('Auswahl aufgehoben.')};$('multiDelete').onclick=deleteMulti;
+$('multiClear').onclick=()=>{multi.clear();draw();status('Auswahl aufgehoben.')};$('multiDelete').onclick=deleteMulti;$('multiDeleteText').onclick=deleteMultiText;
 function itemBounds(k,o){
  if(k==='s'){const fs=+o.fontSize||14,lines=wrapText(o.text,Math.max(12,Math.floor(206/(fs*.56))));return {l:o.x,r:o.x+230,t:o.y,b:o.y+Math.max(72,lines.length*fs*1.4+36)}}
  if(k==='t'){const fs=+o.fontSize||14,lines=wrapText(o.text,Math.max(10,Math.floor(360/(fs*.56))));const w=Math.max(50,...lines.map(x=>x.length*fs*.56));return {l:o.x,r:o.x+w,t:o.y-fs,b:o.y-fs+lines.length*fs*1.4}}
@@ -609,10 +619,19 @@ let touchPan=null;
 svg.addEventListener('touchstart',e=>{
  if(e.touches.length<1)return;
  if(e.touches.length===1){
-   // Ein Finger auf einer leeren Fläche verschiebt die Ansicht.
-   // Beginnt der Finger auf einem Knoten, einer Notiz oder einem Text, wird stattdessen dieser Gegenstand gezogen.
    const t=e.target;
-   if(t && t.closest && t.closest('.node,.sticky,.free-text,.edge-hit'))return;
+   const hit=t && t.closest ? t.closest('.node,.sticky,.free-text') : null;
+   if(hit){
+     // Finger auf einem Ast/Notiz/Freitext: dieses Element zum Ziehen vormerken.
+     const id=hit.getAttribute('data-id');
+     if(id){
+       nodeDragId=id;
+       nodeDragStartX=e.touches[0].clientX;
+       nodeDragStartY=e.touches[0].clientY;
+       touchPan=null; // keine Ansicht-Verschiebung, während wir den Ast ziehen
+     }
+     return;
+   }
    const v=svg.viewBox.baseVal;
    touchPan={x:e.touches[0].clientX,y:e.touches[0].clientY,d0:1,ox:v.x,oy:v.y,ow:v.width,oh:v.height};
    return;
@@ -625,6 +644,22 @@ svg.addEventListener('touchstart',e=>{
  touchPan={x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d0:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,ox:v.x,oy:v.y,ow:v.width,oh:v.height};
 },{passive:false});
 svg.addEventListener('touchmove',e=>{
+ if(nodeDragId&&e.touches.length===1){
+   // Ast mit einem Finger ziehen: Position an Fingerbewegung anpassen
+   e.preventDefault();
+   const t=e.touches[0];
+   const dxPx=t.clientX-nodeDragStartX, dyPx=t.clientY-nodeDragStartY;
+   const v=svg.viewBox.baseVal;
+   const sw=svg.clientWidth||1, sh=svg.clientHeight||1;
+   const dx=dxPx*v.width/sw, dy=dyPx*v.height/sh;
+   const target=node(nodeDragId)||((data.stickies||[]).find(s=>s.id===nodeDragId))||((data.freeTexts||[]).find(s=>s.id===nodeDragId));
+   if(target){
+     if(drag&&drag.origX!==undefined){target.x=drag.origX+dx;target.y=drag.origY+dy}
+     else{target.x+=dx;target.y+=dy;nodeDragStartX=t.clientX;nodeDragStartY=t.clientY}
+     draw();
+   }
+   return;
+ }
  if(!touchPan)return;
  e.preventDefault();
  if(e.touches.length<2){
@@ -641,8 +676,8 @@ svg.addEventListener('touchmove',e=>{
  const sw=svg.clientWidth||1,sh=svg.clientHeight||1;
  svg.setAttribute('viewBox',`${touchPan.ox+(touchPan.x*touchPan.ow-cx*w)/sw} ${touchPan.oy+(touchPan.y*touchPan.oh-cy*h)/sh} ${w} ${h}`);
 },{passive:false});
-svg.addEventListener('touchend',e=>{if(e.touches.length<2)touchPan=null});
-svg.addEventListener('touchcancel',()=>{touchPan=null});
+svg.addEventListener('touchend',e=>{if(nodeDragId){nodeDragId=null;save(true);status('Ast verschoben.')}if(e.touches.length<2)touchPan=null});
+svg.addEventListener('touchcancel',()=>{nodeDragId=null;touchPan=null});
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1200)}
 function safeFileName(name){return (name||'Meine MindMap').trim().replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').replace(/[. ]+$/,'')||'Meine MindMap'}
 async function saveAs(){

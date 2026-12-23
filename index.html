@@ -851,5 +851,46 @@ try{let old=localStorage.getItem(STORE);data=old?norm(JSON.parse(old)):fresh()}c
 })();
 </script>
 <div id="printPages"></div>
+<style>
+@media screen{
+body.touch{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+body.touch header{flex:0 0 auto}
+body.touch main{flex:1;height:auto;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.touch .side{display:none}
+body.touch.panel-open main{grid-template-columns:minmax(0,1fr) 280px}
+body.touch.panel-open .side{display:block;min-height:0}
+body.touch.menu-min header{min-height:0;padding:6px 10px}
+body.touch.menu-min header .logo,body.touch.menu-min header .brandblock,body.touch.menu-min .hint{display:none}
+body.touch.menu-min .toolbar{margin:0;width:100%}
+body.touch.menu-min .toolbar>:not(#menuToggle):not(#panelToggle):not(#addChild):not(#addSibling):not(#undo):not(#fit):not(#saveFile){display:none}
+}
+#menuToggle,#panelToggle{display:none}
+body.touch #menuToggle,body.touch #panelToggle{display:inline-block;font-weight:700}
+body.touch #panelToggle.on{background:#eaf0ff;border-color:#2857d9}
+</style>
+<script>
+(()=>{
+if(!(navigator.maxTouchPoints>0))return; // nur Touch-Geräte, der Mac bleibt wie bisher
+const b=document.body,bar=document.querySelector('.toolbar'),map=document.getElementById('map');
+const make=(id,label)=>{const e=document.createElement('button');e.id=id;e.type='button';e.textContent=label;return e};
+const m=make('menuToggle','☰ Menü'),p=make('panelToggle','✎ Bearbeiten');
+bar.prepend(m,p);
+b.classList.add('touch','menu-min');
+const menu=open=>{b.classList.toggle('menu-min',!open);m.textContent=open?'✕ Menü schliessen':'☰ Menü'};
+const panel=open=>{b.classList.toggle('panel-open',open);p.classList.toggle('on',open)};
+m.onclick=()=>menu(b.classList.contains('menu-min'));
+p.onclick=()=>panel(!b.classList.contains('panel-open'));
+// Antippen der Fläche verkleinert das Menü; Doppeltippen auf einen Ast öffnet das Bearbeitungsfeld
+let down=null,last=null;
+map.addEventListener('pointerdown',e=>{menu(false);down={x:e.clientX,y:e.clientY,hit:!!e.target.closest('.node,.sticky,#freeTexts')}},true);
+window.addEventListener('pointerup',e=>{
+ if(!down)return;const d=down;down=null;
+ if(!d.hit||Math.hypot(e.clientX-d.x,e.clientY-d.y)>10){last=null;return}
+ const t=Date.now();
+ if(last&&t-last.t<500&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<30){last=null;setTimeout(()=>panel(true),50)}
+ else last={t,x:e.clientX,y:e.clientY};
+},true);
+})();
+</script>
 </body>
 </html>

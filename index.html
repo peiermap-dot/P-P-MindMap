@@ -93,6 +93,9 @@ textarea{min-height:105px;resize:vertical}input:focus,textarea:focus,select:focu
   </section>
   <aside class="side">
     <h2>Ast bearbeiten</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button id="rename" class="primary">Titel übernehmen</button><button id="deleteNode" class="danger">Ast löschen</button>
+    </div>
     <div class="field" id="multiBox" style="display:none;background:#eaf0ff;border:1px solid #b9c9f7;border-radius:10px;padding:10px"><b id="multiCount"></b><div class="help">Alle markierten Elemente kannst Du gemeinsam verschieben (einfach ziehen), einfärben (Farbe unten wählen), in der Schriftgrösse ändern oder fett/kursiv setzen (F / K oben).</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button id="multiClear" type="button">Auswahl aufheben</button><button id="multiDelete" type="button" class="danger">Auswahl löschen</button><button id="multiDeleteText" type="button" class="danger">Text löschen</button></div></div>
     <div class="field"><label for="nodeTitle">Ast-Text (vollständig sichtbar)</label><textarea id="nodeTitle" rows="5" placeholder="Text des Astes – auch längere Texte werden angezeigt"></textarea>
       <div class="format-controls" style="display:flex;gap:8px;margin-top:8px">
@@ -104,9 +107,6 @@ textarea{min-height:105px;resize:vertical}input:focus,textarea:focus,select:focu
     <div class="field" id="stickyEditor" style="display:none"><label for="stickyText">Freie Notiz auf der MindMap</label><textarea id="stickyText" rows="5" placeholder="Notiz direkt auf der Arbeitsfläche"></textarea><div style="display:flex;gap:8px;margin-top:6px"><label style="display:flex;align-items:center;gap:6px">Schrift <select id="stickyFontSize" style="width:auto"><option>12</option><option selected>14</option><option>16</option><option>18</option><option>20</option><option>24</option><option>28</option></select></label><button id="deleteSticky" class="danger">Notiz löschen</button></div></div>
     <div class="field" id="freeTextEditor" style="display:none"><label for="freeTextValue">Freier Text auf dem Blatt (ohne Rahmen)</label><textarea id="freeTextValue" rows="5" placeholder="Beliebigen Text eingeben …"></textarea><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><label style="display:flex;align-items:center;gap:6px">Schrift <select id="freeTextFontSize" style="width:auto"><option>6</option><option>8</option><option>10</option><option>12</option><option selected>14</option><option>16</option><option>18</option><option>20</option><option>24</option><option>28</option><option>32</option></select></label><button id="deleteFreeText" class="danger">Freitext löschen</button></div></div>
     <div class="field"><label for="nodeColor">Farbe</label><div class="colorrow" id="colors"></div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button id="rename" class="primary">Titel übernehmen</button><button id="deleteNode" class="danger">Ast löschen</button>
-    </div>
     <div class="divider"></div>
     <div class="field"><label for="nodeNotes">Notizen</label><textarea id="nodeNotes" placeholder="Gedanken, Details, nächste Schritte …"></textarea></div>
     <div class="field"><label for="nodeLink">Weblink</label><input id="nodeLink" type="url" placeholder="https://…"><div style="margin-top:6px"><button id="openLink">Link öffnen</button></div></div>
@@ -894,7 +894,7 @@ body.touch #panelToggle.on{background:#eaf0ff;border-color:#2857d9}
 if(!(navigator.maxTouchPoints>0))return; // nur Touch-Geräte, der Mac bleibt wie bisher
 const b=document.body,bar=document.querySelector('.toolbar'),map=document.getElementById('map');
 const make=(id,label)=>{const e=document.createElement('button');e.id=id;e.type='button';e.textContent=label;return e};
-const m=make('menuToggle','☰ Menü'),p=make('panelToggle','✎ Bearbeiten');
+const m=make('menuToggle','☰ Menü'),p=make('panelToggle','Ast ein/aus');
 bar.prepend(m,p);
 b.classList.add('touch','menu-min');
 const menu=open=>{b.classList.toggle('menu-min',!open);m.textContent=open?'✕ Menü schliessen':'☰ Menü'};
@@ -911,6 +911,15 @@ window.addEventListener('pointerup',e=>{
  if(last&&t-last.t<500&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<30){last=null;setTimeout(()=>panel(true),50)}
  else last={t,x:e.clientX,y:e.clientY};
 },true);
+})();
+</script>
+<style>@media screen{body.ast-aus main{grid-template-columns:minmax(0,1fr)}body.ast-aus .side{display:none}}</style>
+<script>
+(()=>{
+if(navigator.maxTouchPoints>0)return; // iPad hat den Knopf schon
+const e=document.createElement('button');e.type='button';e.id='astToggle';e.textContent='Ast ein/aus';
+e.onclick=()=>document.body.classList.toggle('ast-aus');
+document.querySelector('.toolbar').prepend(e);
 })();
 </script>
 </body>

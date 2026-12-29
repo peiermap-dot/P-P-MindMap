@@ -437,6 +437,50 @@ svg.addEventListener('pointerup',e=>{
 });
 svg.addEventListener('pointercancel',()=>{if(band){band.r.remove();band=null}});
 $('multiClear').onclick=()=>{multi.clear();draw();status('Auswahl aufgehoben.')};$('multiDelete').onclick=deleteMulti;$('multiDeleteText').onclick=deleteMultiText;
+// iPad: mehrere Äste antippen, gemeinsam verschieben oder löschen
+if(navigator.maxTouchPoints>0){
+ let on=false,act=null;
+ const bar=document.querySelector('.toolbar');
+ const mk=(id,label,cls)=>{const e=document.createElement('button');e.type='button';e.id=id;e.textContent=label;if(cls)e.className=cls;return e};
+ const mb=mk('pickMode','Mehrere wählen'),del=mk('pickDelete','Auswahl löschen','danger');
+ del.style.display='none';bar.prepend(mb,del);
+ const st=document.createElement('style');st.textContent='body.touch.menu-min .toolbar>#pickMode{display:inline-block!important}body.picking #pickMode{background:#eaf0ff;border-color:#2857d9}';document.head.append(st);
+ const inMap=e=>svg.contains(e.target);
+ const stop=e=>{e.preventDefault();e.stopImmediatePropagation()};
+ mb.onclick=()=>{on=!on;act=null;drag=null;multi.clear();selected=null;selectedSticky=null;selectedFreeText=null;draw();
+  document.body.classList.toggle('picking',on);mb.textContent=on?'Fertig':'Mehrere wählen';
+  del.style.setProperty('display',on?'inline-block':'none',on?'important':'');
+  status(on?'Äste antippen oder einen Rahmen ziehen. Einen markierten Ast ziehen verschiebt alle.':'Auswahl beendet.')};
+ del.onclick=()=>{if(!multi.size){status('Noch nichts markiert.');return}deleteMulti();if(!multi.size){selected=null;draw()}};
+ window.addEventListener('pointerdown',e=>{if(!on||!inMap(e))return;stop(e);if(act||!e.isPrimary)return;
+  const g=e.target.closest('.node,.sticky,.free-text');
+  const key=g?(g.classList.contains('sticky')?'s:':g.classList.contains('free-text')?'t:':'n:')+g.getAttribute('data-id'):null;
+  act={id:e.pointerId,key,x:e.clientX,y:e.clientY,pt:point(e),moved:false,r:null}},true);
+ window.addEventListener('pointermove',e=>{if(!on||!act||e.pointerId!==act.id)return;stop(e);
+  if(!act.moved&&Math.hypot(e.clientX-act.x,e.clientY-act.y)<8)return;
+  const p=point(e);
+  if(act.key){
+   if(!act.moved){multi.add(act.key);drag={type:'node',id:act.key.slice(2),startX:act.pt.x,startY:act.pt.y,multi:[...multi].map(k=>({k:k[0],o:objFor(k)})).filter(m=>m.o).map(m=>({k:m.k,o:m.o,ox:m.o.x,oy:m.o.y}))}}
+   moveItems(e,p,drag.multi);draw();
+  }else{
+   if(!act.r){act.r=el('rect',{fill:'#2857d91f',stroke:'#2857d9','stroke-width':1.5,'stroke-dasharray':'6 4','pointer-events':'none'});svg.append(act.r)}
+   act.r.setAttribute('x',Math.min(p.x,act.pt.x));act.r.setAttribute('y',Math.min(p.y,act.pt.y));act.r.setAttribute('width',Math.abs(p.x-act.pt.x));act.r.setAttribute('height',Math.abs(p.y-act.pt.y));
+  }
+  act.moved=true},true);
+ const end=e=>{if(!on||!act||e.pointerId!==act.id)return;stop(e);const a=act;act=null;
+  if(a.key){
+   if(a.moved){drag=null;$('guides').replaceChildren();save(true)}
+   else if(multi.has(a.key))multi.delete(a.key);else multi.add(a.key);
+  }else if(a.r){
+   const b=a.r.getBoundingClientRect();a.r.remove();
+   svg.querySelectorAll('.node,.sticky,.free-text').forEach(g=>{const r=g.getBoundingClientRect();
+    if(r.right>=b.left&&r.left<=b.right&&r.bottom>=b.top&&r.top<=b.bottom)multi.add((g.classList.contains('sticky')?'s:':g.classList.contains('free-text')?'t:':'n:')+g.getAttribute('data-id'))});
+  }
+  draw();status(multi.size+' markiert.')};
+ window.addEventListener('pointerup',end,true);window.addEventListener('pointercancel',end,true);
+ ['click','dblclick'].forEach(n=>window.addEventListener(n,e=>{if(on&&inMap(e))stop(e)},true));
+ ['touchstart','touchmove'].forEach(n=>window.addEventListener(n,e=>{if(on&&inMap(e)&&e.touches.length===1)stop(e)},{capture:true,passive:false}));
+}
 function itemBounds(k,o){
  if(k==='s'){const fs=+o.fontSize||14,lines=wrapText(o.text,Math.max(12,Math.floor(206/(fs*.56))));return {l:o.x,r:o.x+230,t:o.y,b:o.y+Math.max(72,lines.length*fs*1.4+36)}}
  if(k==='t'){const fs=+o.fontSize||14,lines=wrapText(o.text,Math.max(10,Math.floor(360/(fs*.56))));const w=Math.max(50,...lines.map(x=>x.length*fs*.56));return {l:o.x,r:o.x+w,t:o.y-fs,b:o.y-fs+lines.length*fs*1.4}}
